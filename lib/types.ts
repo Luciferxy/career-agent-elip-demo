@@ -188,7 +188,7 @@ export interface GithubAnalysis {
 export interface GithubInsights {
   stats: GithubStats;
   analysis: GithubAnalysis;
-  mode: "claude" | "mock";
+  mode: "ai" | "mock";
 }
 
 // ---------- Chat ----------
@@ -217,7 +217,7 @@ export interface ChatResponse {
   update: ProfileUpdate;
   action: ChatAction;
   githubUsername: string | null;
-  mode: "claude" | "mock";
+  mode: "ai" | "mock";
 }
 
 // ---------- Recruiter shortlist ----------

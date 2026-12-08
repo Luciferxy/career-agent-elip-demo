@@ -123,7 +123,7 @@ export function GithubInsightsCard({ g, compact = false }: { g: GithubInsights; 
             </div>
           </div>
           {s.warnings.length > 0 && <div className="hint" style={{ marginTop: 10 }}>{s.warnings.join(" ")}</div>}
-          {g.mode === "mock" && <div className="hint">Mock mode: skills are inferred with rules. Add ANTHROPIC_API_KEY for Claude's reading of the code and READMEs.</div>}
+          {g.mode === "mock" && <div className="hint">Mock mode: skills are inferred with rules. Add NVIDIA_API_KEY and NIM_MODEL for the model's reading of the code and READMEs.</div>}
         </>
       )}
     </div>

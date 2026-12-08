@@ -1,5 +1,5 @@
-// Mock mode: rule-based stand-ins for every Claude call, used when no
-// ANTHROPIC_API_KEY is set. They are deliberately simple but use the same
+// Mock mode: rule-based stand-ins for every LLM call, used when
+// NVIDIA_API_KEY / NIM_MODEL are not set. They are deliberately simple but use the same
 // data, so the whole product can be clicked through offline.
 
 import type {

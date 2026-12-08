@@ -17,7 +17,7 @@ An independent rebuild of the product flow of [Elip](https://tryelip.ai) (an AI 
 
 **New: GitHub candidate insights**
 - Pulls the public profile, original repos (ranked by stars, forks and recency), language bytes per repo, READMEs, topics, 90-day activity (commits, PRs, reviews, active days, contributions to other people's repos), all-time PR totals, and the yearly contribution calendar (with `GITHUB_TOKEN`).
-- Claude turns that into **skills with evidence** (expert/strong/working/familiar, each citing repos), a seniority signal, strengths, work style, suggested roles and search keywords.
+- The model turns that into **skills with evidence** (expert/strong/working/familiar, each citing repos), a seniority signal, strengths, work style, suggested roles and search keywords.
 - **Resume vs GitHub cross-check:** claims GitHub confirms, claims with no public evidence (phrased neutrally, since work is often private), and strengths the resume undersells.
 - Feeds everything else: search terms, the relevance pre-filter, match explanations ("GitHub evidence: agent-kit"), fit checks, resume tailoring and the recruiter shortlist.
 
@@ -27,12 +27,13 @@ See `/about` in the running app for the full behaviour-by-behaviour map.
 
 ```bash
 npm install
-cp .env.example .env.local   # optional: add ANTHROPIC_API_KEY and GITHUB_TOKEN
+cp .env.example .env.local   # add NVIDIA_API_KEY, NIM_MODEL (and optionally GITHUB_TOKEN)
 npm run dev                  # http://localhost:3000
 ```
 
-- **Without `ANTHROPIC_API_KEY`** the app runs in **mock mode**: every AI step has a rule-based stand-in, so the whole flow works offline. The top bar shows which mode is on.
-- **With a key**, each step is one Claude call (`claude-opus-5-5` by default, override with `CLAUDE_MODEL`) using structured outputs, so the UI always gets typed JSON.
+- **AI: NVIDIA NIM.** Get a key at [build.nvidia.com](https://build.nvidia.com) (open any model, "Get API Key"), and set `NVIDIA_API_KEY` and `NIM_MODEL` to the model id shown there (for example `meta/llama-3.3-70b-instruct`). For a self-hosted NIM container, also set `NIM_BASE_URL` (e.g. `http://localhost:8000/v1`).
+- Each AI step is one chat-completions call that must return JSON matching a Zod schema. The schema is sent in the prompt and as NIM's `guided_json` (constrained decoding); models that reject `guided_json` are retried without it automatically, and an invalid answer gets one corrective retry. Instruction-tuned models of ~70B parameters or larger give the best results. For reasoning models that think out loud (e.g. DeepSeek-R1), raise `NIM_MAX_TOKENS` to 8192 or more; `<think>` blocks are stripped automatically.
+- **Without `NVIDIA_API_KEY` / `NIM_MODEL`** the app runs in **mock mode**: every AI step has a rule-based stand-in, so the whole flow works offline. The top bar shows which mode is on.
 - **`GITHUB_TOKEN`** (a fine-grained token with no scopes is enough) raises GitHub's limit from 60 to 5,000 requests an hour and adds the contribution calendar. Analyzing one person takes about 15 requests.
 
 ## How it's organised
@@ -47,7 +48,7 @@ npm run dev                  # http://localhost:3000
 | `lib/github.ts` | GitHub REST/GraphQL fetching and statistics |
 | `lib/jobs.ts` | Job board clients, dedupe, sample fallback |
 | `lib/mock.ts` | Rule-based fallbacks used without an API key |
-| `lib/llm.ts` | Claude client wrapper (structured outputs + refusal fallback) |
+| `lib/llm.ts` | NVIDIA NIM client: JSON-schema prompting, `guided_json`, validation and retry |
 
 Data stays in the browser (localStorage); the server is stateless.
 

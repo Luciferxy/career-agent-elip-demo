@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
-import { hasClaude, MODEL } from "@/lib/llm";
+import { BASE_URL, hasAI, MODEL } from "@/lib/llm";
 
 export function GET() {
-  return NextResponse.json({ mode: hasClaude() ? "claude" : "mock", model: MODEL, githubToken: Boolean(process.env.GITHUB_TOKEN) });
+  return NextResponse.json({
+    mode: hasAI() ? "ai" : "mock",
+    provider: "NVIDIA NIM",
+    model: MODEL || null,
+    hosted: BASE_URL.includes("integrate.api.nvidia.com"),
+    githubToken: Boolean(process.env.GITHUB_TOKEN),
+  });
 }

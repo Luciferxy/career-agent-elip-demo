@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { askJSON, hasClaude } from "./llm";
+import { askJSON, hasAI } from "./llm";
 import { statsDigest } from "./github";
 import * as mock from "./mock";
 import type {
@@ -19,7 +19,7 @@ import type {
 } from "./types";
 import { clip, findSkills, uniq } from "./text";
 
-// The career agent's "brain": each feature is one structured Claude call with
+// The career agent's "brain": each feature is one structured LLM call (NVIDIA NIM) with
 // a deterministic mock fallback, so the app works with or without an API key.
 
 const PERSONA = `You are a career agent for one candidate, in an interview demo app.
@@ -70,7 +70,7 @@ const ChatSchema = z.object({
 });
 
 export async function chatTurn(history: ChatTurn[], message: string, profile: Profile): Promise<ChatResponse> {
-  if (!hasClaude()) return mock.chatTurn(message, profile);
+  if (!hasAI()) return mock.chatTurn(message, profile);
   const system = `${PERSONA}
 
 Your job in chat:
@@ -91,10 +91,9 @@ ${profileDigest(profile)}`;
     history: history.slice(-12),
     user: message,
     schema: ChatSchema,
-    effort: "low",
-    maxTokens: 4000,
+    maxTokens: 1500,
   });
-  return { ...out, mode: "claude" };
+  return { ...out, mode: "ai" };
 }
 
 // ---------------------------------------------------------------- GitHub
@@ -120,16 +119,15 @@ const GithubSchema = z.object({
 });
 
 export async function analyzeGithub(stats: GithubStats, resumeText: string): Promise<GithubInsights> {
-  if (!hasClaude()) return { stats, analysis: mock.analyzeGithub(stats, resumeText), mode: "mock" };
+  if (!hasAI()) return { stats, analysis: mock.analyzeGithub(stats, resumeText), mode: "mock" };
   const analysis: GithubAnalysis = await askJSON({
     system: `You assess a software candidate from their public GitHub footprint for a career agent.
 Be evidence-based: every skill must cite repos or activity facts from the data. Don't overclaim from small or old repos; a forked or tutorial repo is weak evidence. Absence of public code is not evidence of weakness (much work is private), so say "no public evidence" rather than "lacks".
 For resumeCrossCheck: "confirmed" = resume claims backed by GitHub; "unverified" = resume claims with no public evidence; "missingFromResume" = things GitHub shows that the resume undersells. If there is no resume, return empty lists for confirmed/unverified and use missingFromResume for strong GitHub skills to add.`,
     user: `GitHub data:\n${statsDigest(stats)}\n\nResume:\n${resumeText ? clip(resumeText, 6000) : "(none provided)"}`,
     schema: GithubSchema,
-    effort: "medium",
   });
-  return { stats, analysis, mode: "claude" };
+  return { stats, analysis, mode: "ai" };
 }
 
 // ---------------------------------------------------------------- job matching
@@ -228,7 +226,7 @@ export async function rankJobs(
   const { kept, setAside } = prefilter(p, pool.jobs);
   const candidates = kept.slice(0, 15).map((k) => k.job);
 
-  if (!hasClaude()) {
+  if (!hasAI()) {
     const r = mock.rankJobs(p, candidates);
     return {
       matches: r.matches.slice(0, 6),
@@ -251,7 +249,6 @@ export async function rankJobs(
 Judge each listing for this candidate. Set aside anything that crosses a dealbreaker, needs a seniority clearly far from theirs, or doesn't match what they want, with a short reason. For kept jobs: "strong fit" means they could credibly apply today; "fit" means good with minor gaps; "stretch" means worth a look but a real reach. Be honest about gaps. Use GitHub evidence when it backs a skill the job needs. Return every id you were given.`,
     user: `Candidate:\n${profileDigest(p)}\n\nListings:\n${listing}`,
     schema: RankSchema,
-    effort: "medium",
   });
 
   const byId = new Map(candidates.map((j) => [j.id, j]));
@@ -291,7 +288,7 @@ const TailorSchema = z.object({
 
 export async function tailorResume(p: Profile, job: { title: string; company: string; description: string }): Promise<TailorResult> {
   if (!p.resumeText.trim()) throw new Error("Upload or paste a resume first.");
-  if (!hasClaude()) return mock.tailorResume(p, job);
+  if (!hasAI()) return mock.tailorResume(p, job);
   const out = await askJSON({
     system: `You tailor a resume to one role. Rules:
 - Propose 4-8 targeted edits. Each "original" must be copied exactly from the resume so it can be replaced in place.
@@ -300,7 +297,6 @@ export async function tailorResume(p: Profile, job: { title: string; company: st
 - Keep the candidate's voice; prefer concrete verbs and outcomes.`,
     user: `Role: ${job.title} at ${job.company}\n${clip(job.description, 3000)}\n\nCandidate:\n${profileDigest(p)}`,
     schema: TailorSchema,
-    effort: "medium",
   });
   return {
     summary: out.summary,
@@ -325,12 +321,11 @@ const FitSchema = z.object({
 
 export async function checkFit(p: Profile, jobText: string): Promise<FitReport> {
   if (!jobText.trim()) throw new Error("Paste a job description to check.");
-  if (!hasClaude()) return mock.checkFit(p, jobText);
+  if (!hasAI()) return mock.checkFit(p, jobText);
   return askJSON({
     system: `${PERSONA}\nAssess how well the candidate fits this job. Name concrete strengths and gaps, cite GitHub evidence where it exists, and flag any of their dealbreakers the job crosses.`,
     user: `Job description:\n${clip(jobText, 6000)}\n\nCandidate:\n${profileDigest(p)}`,
     schema: FitSchema,
-    effort: "medium",
   });
 }
 
@@ -350,7 +345,7 @@ const ShortlistSchema = z.object({
 });
 
 export async function shortlist(role: string, people: GithubInsights[]): Promise<ShortlistEntry[]> {
-  if (!hasClaude()) return mock.shortlist(role, people);
+  if (!hasAI()) return mock.shortlist(role, people);
   const digest = people
     .map((g) => `## ${g.stats.user.login}\n${g.analysis.headline}\nSkills: ${g.analysis.skills.map((s) => `${s.name} (${s.level})`).join(", ")}\n${statsDigest(g.stats)}`)
     .join("\n\n");
@@ -358,7 +353,6 @@ export async function shortlist(role: string, people: GithubInsights[]): Promise
     system: `You help a hiring manager build a shortlist from candidates' public GitHub work. Judge only job-relevant evidence. Never use or infer gender, age, religion, race, disability or national origin. Public GitHub is partial: private work exists, so phrase gaps as questions.`,
     user: `Role:\n${clip(role, 4000)}\n\nCandidates:\n${digest}`,
     schema: ShortlistSchema,
-    effort: "medium",
   });
   const byLogin = new Map(people.map((g) => [g.stats.user.login.toLowerCase(), g]));
   return out.candidates
